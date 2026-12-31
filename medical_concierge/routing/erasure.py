@@ -134,12 +134,13 @@ class ErasureSaga:
         }
 
     def execute(self, patient: str) -> ErasureReport:
+        # First: if a store fails below, a restored backup still cannot bring the patient back.
+        self._exclusion_list.add(patient)
         erased_counts = {
             "memory": self._memory.forget(patient),
             "summaries": self._summaries.erase(patient),
             "search_index": self._search_index.erase(patient),
         }
-        self._exclusion_list.add(patient)
         return ErasureReport(
             patient=patient,
             erased_counts=erased_counts,

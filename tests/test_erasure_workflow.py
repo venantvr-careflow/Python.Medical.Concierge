@@ -21,10 +21,11 @@ class Setup:
         self.summaries = SummaryStore()
         self.summaries.save("clemence", "Recherche spécialiste à Lyon")
         self.summaries.save("paul", "Horaires")
-        index = SearchIndexStore()
-        index.index("clemence", {"Lyon", "secteur 1"})
+        self.index = SearchIndexStore()
+        self.index.index("clemence", {"Lyon", "secteur 1"})
+        self.exclusions = ExclusionList()
         self.log = DecisionAuditLog()
-        saga = ErasureSaga(self.memory, self.summaries, index, ExclusionList())
+        saga = ErasureSaga(self.memory, self.summaries, self.index, self.exclusions)
         self.workflow = ErasureWorkflow(saga, self.log)
         self.received = []
 
@@ -108,6 +109,40 @@ def test_unreachable_subscriber_stays_pending_without_blocking_others(s):
     workflow = s.approved("eligibility")
     assert s.received == [("eligibility", "clemence")]
     assert workflow.pending_subscribers("E1") == ["teleconsultation", "eligibility"]
+
+
+def fail_once(store):
+    """The store is down for the first erasure, then answers normally."""
+    erase = store.erase
+
+    def unavailable(_patient):
+        store.erase = erase
+        raise ConnectionError("store down")
+
+    store.erase = unavailable
+
+
+def test_backup_restored_after_a_partial_failure_does_not_resurrect_the_patient(s):
+    backup = {"clemence": s.summaries.get("clemence")}
+    fail_once(s.index)
+    s.workflow.request("E1", "clemence")
+    with pytest.raises(ConnectionError):
+        s.workflow.approve("E1", "Gabrielle", "care_coordinator")
+    s.summaries.restore_from_backup(backup, s.exclusions)
+    assert s.summaries.get("clemence") == []
+
+
+def test_partial_failure_is_visible_and_can_be_resumed(s):
+    s.subscribe("teleconsultation")
+    fail_once(s.index)
+    s.workflow.request("E1", "clemence")
+    with pytest.raises(ConnectionError):
+        s.workflow.approve("E1", "Gabrielle", "care_coordinator")
+    assert s.workflow.status("E1") == "awaiting_local_erasure"
+    assert s.workflow.remind("E1") == ["teleconsultation"]
+    assert s.index.count("clemence") == 0
+    assert s.received == [("teleconsultation", "clemence")]
+    assert s.workflow.status("E1") == "awaiting_subscribers"
 
 
 def test_erasure_cannot_be_approved_twice(s):

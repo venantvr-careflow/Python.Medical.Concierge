@@ -35,6 +35,7 @@ class ErasureImpact:
 class _Erasure:
     patient: str
     approved: bool = False
+    local_copies_erased: bool = False
     rejected_reason: str | None = None
     response_due_on: date | None = None
     awaiting: list[str] = field(default_factory=list)
@@ -77,7 +78,7 @@ class ErasureWorkflow:
         erasure.approved = True
         erasure.awaiting = list(self._subscribers)
         self._audit_log.append(erasure_id, "erasure_approved", reviewer=reviewer_name, role=role)
-        self._saga.execute(erasure.patient)
+        self._erase_local_copies(erasure)
         self._notify_pending(erasure_id)
         return "approved"
 
@@ -125,7 +126,8 @@ class ErasureWorkflow:
         return "acknowledged"
 
     def remind(self, erasure_id: str) -> list[str]:
-        """Notifies again the subscribers that have not answered yet."""
+        """Resumes a failed local erasure, then notifies the subscribers that have not answered yet."""
+        self._erase_local_copies(self._erasures[erasure_id])
         self._notify_pending(erasure_id)
         return self.pending_subscribers(erasure_id)
 
@@ -138,7 +140,14 @@ class ErasureWorkflow:
             return "rejected"
         if not erasure.approved:
             return "review_required"
+        if not erasure.local_copies_erased:
+            return "awaiting_local_erasure"
         return "awaiting_subscribers" if erasure.awaiting else "completed"
+
+    def _erase_local_copies(self, erasure: _Erasure) -> None:
+        if erasure.approved and not erasure.local_copies_erased:
+            self._saga.execute(erasure.patient)
+            erasure.local_copies_erased = True
 
     def _notify_pending(self, erasure_id: str) -> None:
         erasure = self._erasures[erasure_id]
