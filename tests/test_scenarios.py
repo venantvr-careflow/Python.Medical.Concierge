@@ -485,6 +485,21 @@ def test_logistics_details_are_not_masked(text):
     assert pseudonymize_for_llm(text) == text
 
 
+def test_free_text_written_by_the_llm_never_reaches_the_append_only_log():
+    app = build_app(simulated_agent(pathway="teleconsultation", normalized_reason="suspicion de grossesse"))
+    app.handle_request("D1", "clemence", "clemence", 42, "Une téléconsultation svp", NOW)
+    assert "grossesse" not in str(app.audit_log.entries)
+    assert "teleconsultation" in str(app.audit_log.entries)
+
+
+@pytest.mark.parametrize("field", ["pathway", "specialty"])
+def test_untranslatable_answer_is_not_quoted_in_the_log(field):
+    app = build_app(simulated_agent(**{field: "suspicion de grossesse"}))
+    result = app.handle_request("D1", "clemence", "clemence", 42, "Un rendez-vous svp", NOW)
+    assert result["verdict"] == f"coordinator_review_required: unknown {field}"
+    assert "grossesse" not in str(app.audit_log.entries)
+
+
 def test_reused_command_id_never_evicts_another_pending_review():
     app = build_app(lambda _message, request_id: {"request_id": request_id, "pathway": "teleconsultation"})
     first = app.handle_request("D1", "clemence", "clemence", 42, "Une téléconsultation svp", NOW)

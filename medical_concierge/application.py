@@ -146,13 +146,21 @@ class MedicalConciergeApp:
         except Exception:
             self.audit_log.append(command_id, "llm_error", reason="llm unavailable")
             return self._enqueue_human_review(command_id, care_request, "llm unavailable")
-        self.audit_log.append(command_id, "agent_output", raw_output=raw_output)
 
         # 2. Anti-Corruption Layer: validates meaning against closed taxonomies.
         try:
             proposal = translate_proposal(raw_output)
         except UntranslatableError as reason:
-            return self._enqueue_human_review(command_id, care_request, str(reason))
+            # Only the category: the log is append-only, it must never quote the LLM.
+            category = str(reason).partition(":")[0]
+            return self._enqueue_human_review(command_id, care_request, category)
+        # The translated proposal only: the raw output may hold free-text health data that
+        # an erasure request could never remove from a hash-chained log.
+        self.audit_log.append(
+            command_id, "agent_output",
+            request_id=proposal.request_id, pathway=proposal.pathway,
+            specialty=proposal.specialty, max_sector=proposal.max_sector,
+        )
 
         # 3. Guardian: verifies mandate matches the target request_id proposed by the LLM.
         scope_auth = self.execute_with_mandate(

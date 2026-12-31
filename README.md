@@ -64,3 +64,7 @@ Un exemple pédagogique, pas un dispositif médical ni un produit prêt pour la 
 - pas d’authentification forte réelle (FranceConnect / Pro Santé Connect / OAuth2) ;
 - secret HMAC généré au démarrage (en production : coffre-fort matériel / HSM / service d’identité éprouvé) ;
 - la liste `RED_FLAGS` est une illustration minimale qui ne remplace jamais un protocole médical complet validé par un médecin.
+
+## Licence
+
+Copyright 2026 venantvr. Code sous licence [Apache 2.0](LICENSE).
