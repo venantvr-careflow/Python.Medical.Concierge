@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "regulation": "EU AI Act (2024/1689) + Omnibus (2026/1744)",
+  "systems": [
+    {
+      "id": "routing",
+      "name": "CareFlow Care-Routing Assistant",
+      "role": "deployer",
+      "risk_level": "limited",
+      "mdr_classification": "non_mdr_administrative_routing",
+      "interacts_with_persons": true,
+      "model_provider": "hds-sovereign-llm",
+      "approved_hds_hosts": ["llm-hds.internal"],
+      "allowed_tools": ["propose_routing"],
+      "forbidden_capabilities": ["diagnosis", "prescription", "dosage", "clinical_triage"],
+      "logs_retention_days": 190,
+      "human_oversight": {
+        "owner": "Gabrielle",
+        "deputy": "Chloé",
+        "physician_escalation": "Dr Louis",
+        "kill_switch": true
+      },
+      "transparency": {
+        "patient_informed_of_ai": true
+      },
+      "adr_refs": ["ADR-012", "ADR-015", "ADR-021", "ADR-022", "ADR-023", "ADR-024"]
+    }
+  ]
+}
