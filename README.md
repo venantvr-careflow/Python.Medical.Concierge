@@ -7,7 +7,7 @@ Dans le manuscrit, ce projet se trouve dans le dossier `code/medical-concierge/`
 Les explications sont en français ; les artéfacts de code (dossiers, modules, classes, méthodes, constantes, tests) sont en **anglais précis**, alignés sur le glossaire vivant [`docs/DOMAIN.md`](docs/DOMAIN.md).
 
 ```bash
-git clone https://github.com/venantvr/Python.Medical.Concierge.git
+git clone https://github.com/venantvr-careflow/Python.Medical.Concierge.git
 cd Python.Medical.Concierge
 python3 -m pytest -v
 ```
