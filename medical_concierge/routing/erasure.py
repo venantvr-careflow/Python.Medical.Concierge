@@ -1,6 +1,6 @@
 """Distributed erasure saga, exclusion list, and raw-byte residual scan (ch. 15).
 
-Inspired by `venantvr-security/Python.RGPD.Patterns` (`erasure_saga/` and `core/detector.py`).
+Inspired by `Python.RGPD.Patterns` (`erasure_saga/` and `core/detector.py`).
 Prevents backup resurrection of erased patients and verifies serialized storage blobs.
 """
 from dataclasses import dataclass

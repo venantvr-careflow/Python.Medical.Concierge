@@ -40,7 +40,7 @@ patient message
   → emergency_15 short-circuit (stops before NON_HDS eligibility)
   → EligibilityService.verify (NON_HDS zone, zero health data)
   → CareRequest.evaluate (invariants R2, R4, R6)
-  → AccessGuardian + RppsDirectory.search (only specialty, city, max_sector)
+  → RppsDirectory.search (deterministic orchestrator, only specialty, city, max_sector)
   → DecisionAuditLog (SHA-256 hash-chained decision record)
 ```
 

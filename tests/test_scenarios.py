@@ -260,7 +260,7 @@ def _build_abac() -> tuple[SubjectStore, AbacPolicyEngine]:
         Subject("gabrielle", "care_coordinator", "cardiology", clearance_level=2),
         Subject("chloe", "care_coordinator", "cardiology", clearance_level=1),
         Subject("dr_louis", "physician", "cardiology", clearance_level=3),
-        Subject("emma", "admin_desk", "general", clearance_level=1),
+        Subject("admin_desk_1", "admin_desk", "general", clearance_level=1),
         Subject("mathis", "it_admin", "cardiology", clearance_level=3),
     ])
     return store, AbacPolicyEngine(store)
@@ -296,12 +296,12 @@ def test_abac_pol_02_owner_update_prevents_idor():
 
 def test_abac_pol_03_admin_desk_restricted_to_sensitivity_1():
     _, engine = _build_abac()
-    logistics = Resource(50, department="general", sensitivity=1, owner_id="emma")
+    logistics = Resource(50, department="general", sensitivity=1, owner_id="admin_desk_1")
     medical = Resource(51, department="general", sensitivity=2, owner_id="gabrielle")
     daytime = Environment(hour=11)
 
-    assert engine.authorize("emma", "read_care_request", logistics, daytime).allowed
-    assert not engine.authorize("emma", "read_care_request", medical, daytime).allowed
+    assert engine.authorize("admin_desk_1", "read_care_request", logistics, daytime).allowed
+    assert not engine.authorize("admin_desk_1", "read_care_request", medical, daytime).allowed
 
 
 def test_abac_pol_90_off_hours_deny_overrides_allow():
@@ -463,3 +463,39 @@ def test_abac_pol_90_allows_on_call_coordinator_at_night():
     assert not engine.authorize("gabrielle", "read_care_request", cardio_l2, night).allowed
     store.deactivate("chloe")
     assert not engine.authorize("chloe", "read_care_request", cardio_l2, night).allowed
+
+
+# --- Privacy and queue regressions ----------------------------------------------------
+
+@pytest.mark.parametrize(
+    "identifier",
+    [
+        "+33 6 12 34 56 78", "+33612345678", "0033 6 12 34 56 78", "+33 (0)6 12 34 56 78", "06.12.34.56.78",
+        "2 85 03 2A 123 456 78", "285032B12345678", "1 85 03 75 123 456",
+        "12/03/1980", "12-03-1980", "12.03.1980", "1/3/1980", "1980-03-12",
+    ],
+)
+def test_common_french_identifier_formats_are_masked(identifier):
+    masked = pseudonymize_for_llm(f"Bonjour, {identifier}, merci")
+    assert not any(character.isdigit() for character in masked), masked
+
+
+@pytest.mark.parametrize("text", ["secteur 1, sous 14 jours", "75011 Paris", "à 10h30 ou 11.15"])
+def test_logistics_details_are_not_masked(text):
+    assert pseudonymize_for_llm(text) == text
+
+
+def test_reused_command_id_never_evicts_another_pending_review():
+    app = build_app(lambda _message, request_id: {"request_id": request_id, "pathway": "teleconsultation"})
+    first = app.handle_request("D1", "clemence", "clemence", 42, "Une téléconsultation svp", NOW)
+    second = app.handle_request("D1", "clemence", "mila", 43, "Une téléconsultation svp", NOW)
+    assert first["verdict"] == "coordinator_review_required"
+    assert second["verdict"] == "rejected: command_id already used"
+    assert app._pending_reviews["D1"].request_id == 42
+
+
+def test_reused_command_id_never_delays_a_red_flag():
+    app = build_app(simulated_agent(pathway="teleconsultation"))
+    app.handle_request("D1", "clemence", "clemence", 42, "Une téléconsultation svp", NOW)
+    response = app.handle_request("D1", "clemence", "mila", 43, "Elle a mal à respirer", NOW)
+    assert response["verdict"] == "emergency_15_immediate"

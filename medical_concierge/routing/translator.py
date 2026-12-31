@@ -25,9 +25,11 @@ class RoutingProposal:
 
 
 _RE_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-_RE_NIR = re.compile(r"\b[12]\s?\d{2}\s?\d{2}\s?\d{2}\s?\d{3}\s?\d{3}(?:\s?\d{2})?\b")
-_RE_PHONE = re.compile(r"\b(?:0|\+33\s?)[1-9](?:[\s.-]?\d{2}){4}\b")
-_RE_DATE = re.compile(r"\b\d{2}/\d{2}/\d{4}\b")
+# The department is 2A or 2B for people born in Corsica.
+_RE_NIR = re.compile(r"\b[12]\s?\d{2}\s?\d{2}\s?(?:\d{2}|2[ABab])\s?\d{3}\s?\d{3}(?:\s?\d{2})?\b")
+# No \b in front of the prefix: there is no word boundary between a space and "+".
+_RE_PHONE = re.compile(r"(?<![\w+])(?:(?:\+|00)33[\s.-]?(?:\(0\)\s?)?|0)[1-9](?:[\s.-]?\d{2}){4}\b")
+_RE_DATE = re.compile(r"\b(?:\d{1,2}([/.-])\d{1,2}\1\d{4}|\d{4}-\d{2}-\d{2})\b")
 
 
 def pseudonymize_for_llm(text: str) -> str:

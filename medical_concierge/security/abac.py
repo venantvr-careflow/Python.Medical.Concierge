@@ -1,7 +1,7 @@
 """Attribute-Based Access Control (ABAC) engine following XACML / NIST SP 800-162 (ch. 20).
 
 Provides a pedagogical, zero-dependency PEP/PDP/PIP/PAP implementation inspired by
-`venantvr-security/iam.temoin.rbac.abac`:
+`NodeJS.IAM.RBAC.ABAC`:
 - PIP (`SubjectStore`): reloads the subject on every decision for immediate revocation.
 - PAP (`DEFAULT_POLICIES`): declarative `ALLOW` / `DENY` policies including segregation of duties.
 - PDP / PEP (`AbacPolicyEngine`): evaluates with `deny-overrides`, then `deny-by-default`.

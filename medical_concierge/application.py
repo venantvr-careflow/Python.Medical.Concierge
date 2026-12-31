@@ -43,6 +43,7 @@ class MedicalConciergeApp:
         self.emergency_desk = EmergencyDesk()
         self.halted = False
         self._pending_reviews: dict[str, CareRequest] = {}
+        self._request_by_command: dict[str, int] = {}
 
     def execute_with_mandate(
         self,
@@ -96,6 +97,11 @@ class MedicalConciergeApp:
 
         if not is_owner or care_request is None:
             return self._finish(command_id, "rejected: care request not found")
+
+        # The review queue is keyed by command: a reused identifier would silently evict
+        # another patient's request. Red flags were already handled above.
+        if self._request_by_command.setdefault(command_id, request_id) != request_id:
+            return self._finish(command_id, "rejected: command_id already used")
 
         if command_id in care_request.decisions:
             verdict = care_request.decisions[command_id]
